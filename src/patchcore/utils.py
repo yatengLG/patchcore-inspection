@@ -61,7 +61,9 @@ def plot_segmentation_images(
             else:
                 mask = np.zeros_like(image)
 
-        savename = image_path.split("/")
+        # savename = image_path.split("/") --
+        savename = image_path.replace("\\", "/").split("/") # ++ support windows
+
         savename = "_".join(savename[-save_depth:])
         savename = os.path.join(savefolder, savename)
         f, axes = plt.subplots(1, 2 + int(masks_provided))

@@ -86,7 +86,7 @@ class PatchCore(torch.nn.Module):
                     input_image = image.to(torch.float).to(self.device)
                     features.append(self._embed(input_image))
             return features
-        return self._embed(data)
+        return self._embed(data)    # [b*h*w, target_embed_dimension]
 
     def _embed(self, images, detach=True, provide_patch_shapes=False):
         """Returns feature embeddings for images."""
@@ -100,45 +100,45 @@ class PatchCore(torch.nn.Module):
         with torch.no_grad():
             features = self.forward_modules["feature_aggregator"](images)
 
-        features = [features[layer] for layer in self.layers_to_extract_from]
-
+        features = [features[layer] for layer in self.layers_to_extract_from]   # features[b, c, h, w]
+        # 局部聚合
         features = [
             self.patch_maker.patchify(x, return_spatial_info=True) for x in features
-        ]
-        patch_shapes = [x[1] for x in features]
-        features = [x[0] for x in features]
+        ]   # unfolded_features [b, h*w, c, patchsize, patchsize], number_of_total_patches [h, w]
+        patch_shapes = [x[1] for x in features] # [h, w]
+        features = [x[0] for x in features] # [b, h*w, c, patchsize, patchsize]
         ref_num_patches = patch_shapes[0]
-
+        # 插值，特征层间对齐
         for i in range(1, len(features)):
-            _features = features[i]
-            patch_dims = patch_shapes[i]
+            _features = features[i] # [b, h*w, c, patchsize, patchsize]
+            patch_dims = patch_shapes[i]    # h, w
 
             # TODO(pgehler): Add comments
             _features = _features.reshape(
                 _features.shape[0], patch_dims[0], patch_dims[1], *_features.shape[2:]
-            )
-            _features = _features.permute(0, -3, -2, -1, 1, 2)
+            )   # [b, h, w, c, patchsize, patchsize]
+            _features = _features.permute(0, -3, -2, -1, 1, 2)  # [b, c, patchsize, patchsize, h, w]
             perm_base_shape = _features.shape
-            _features = _features.reshape(-1, *_features.shape[-2:])
+            _features = _features.reshape(-1, *_features.shape[-2:])    # [b*c*patchsize*patchsize, h, w]
             _features = F.interpolate(
                 _features.unsqueeze(1),
-                size=(ref_num_patches[0], ref_num_patches[1]),
+                size=(ref_num_patches[0], ref_num_patches[1]),  # [h, w]
                 mode="bilinear",
                 align_corners=False,
-            )
-            _features = _features.squeeze(1)
+            )   # [b*c*patchsize*patchsize, 1, h, w]
+            _features = _features.squeeze(1)    # [b*c*patchsize*patchsize, h, w]
             _features = _features.reshape(
                 *perm_base_shape[:-2], ref_num_patches[0], ref_num_patches[1]
-            )
-            _features = _features.permute(0, -2, -1, 1, 2, 3)
-            _features = _features.reshape(len(_features), -1, *_features.shape[-3:])
+            )  # [b, c, patchsize, patchsize, h, w]
+            _features = _features.permute(0, -2, -1, 1, 2, 3)   # [b, h, w, c, patchsize, patchsize]
+            _features = _features.reshape(len(_features), -1, *_features.shape[-3:]) # [b, h*w, c, patchsize, patchsize]
             features[i] = _features
-        features = [x.reshape(-1, *x.shape[-3:]) for x in features]
+        features = [x.reshape(-1, *x.shape[-3:]) for x in features] # [b*h*w, c, patchsize, patchsize]
 
         # As different feature backbones & patching provide differently
         # sized features, these are brought into the correct form here.
-        features = self.forward_modules["preprocessing"](features)
-        features = self.forward_modules["preadapt_aggregator"](features)
+        features = self.forward_modules["preprocessing"](features)  # [b*h*w, n_layers, pretrain_embed_dimension]
+        features = self.forward_modules["preadapt_aggregator"](features)    # [b*h*w, target_embed_dimension]
 
         if provide_patch_shapes:
             return _detach(features), patch_shapes
@@ -291,17 +291,17 @@ class PatchMaker:
         unfolder = torch.nn.Unfold(
             kernel_size=self.patchsize, stride=self.stride, padding=padding, dilation=1
         )
-        unfolded_features = unfolder(features)
+        unfolded_features = unfolder(features)  #[b, c*pathsize*pathsize, h*w]
         number_of_total_patches = []
         for s in features.shape[-2:]:
             n_patches = (
                 s + 2 * padding - 1 * (self.patchsize - 1) - 1
             ) / self.stride + 1
-            number_of_total_patches.append(int(n_patches))
+            number_of_total_patches.append(int(n_patches))  # [h, w]
         unfolded_features = unfolded_features.reshape(
             *features.shape[:2], self.patchsize, self.patchsize, -1
-        )
-        unfolded_features = unfolded_features.permute(0, 4, 1, 2, 3)
+        )   # [b, c, patchsize, patchsize, h*w]
+        unfolded_features = unfolded_features.permute(0, 4, 1, 2, 3) # unfolded_features [b, h*w, c, patchsize, patchsize]
 
         if return_spatial_info:
             return unfolded_features, number_of_total_patches

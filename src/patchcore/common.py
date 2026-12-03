@@ -156,8 +156,8 @@ class Preprocessing(torch.nn.Module):
     def forward(self, features):
         _features = []
         for module, feature in zip(self.preprocessing_modules, features):
-            _features.append(module(feature))
-        return torch.stack(_features, dim=1)
+            _features.append(module(feature))   # [b*h*w, output_dim]
+        return torch.stack(_features, dim=1)    # [b*h*w, 2, output_dim]
 
 
 class MeanMapper(torch.nn.Module):
@@ -166,8 +166,9 @@ class MeanMapper(torch.nn.Module):
         self.preprocessing_dim = preprocessing_dim
 
     def forward(self, features):
-        features = features.reshape(len(features), 1, -1)
-        return F.adaptive_avg_pool1d(features, self.preprocessing_dim).squeeze(1)
+        # input [b*h*w, c, patchsize, patchsize]
+        features = features.reshape(len(features), 1, -1)   # [b*h*w, 1, c*patchsize*patchsize]
+        return F.adaptive_avg_pool1d(features, self.preprocessing_dim).squeeze(1) # [b*h*w, preprocessing_dim]
 
 
 class Aggregator(torch.nn.Module):
@@ -178,9 +179,9 @@ class Aggregator(torch.nn.Module):
     def forward(self, features):
         """Returns reshaped and average pooled features."""
         # batchsize x number_of_layers x input_dim -> batchsize x target_dim
-        features = features.reshape(len(features), 1, -1)
-        features = F.adaptive_avg_pool1d(features, self.target_dim)
-        return features.reshape(len(features), -1)
+        features = features.reshape(len(features), 1, -1)   # [b*h*w, 1, preprocessing_dim*n_layers]
+        features = F.adaptive_avg_pool1d(features, self.target_dim) # [b*h*w, 1, target_dim]
+        return features.reshape(len(features), -1)  # [b*h*w, target_dim]
 
 
 class RescaleSegmentor:

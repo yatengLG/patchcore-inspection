@@ -42,12 +42,10 @@ GROUP="IM${SIZE}_${BB}_L${L}_P${PP}_D${PRETRAIN_DIM}-${TARGET_DIM}_PS-${PATCHSIZ
 
 echo "实验名: $GROUP"
 
-export PYTHONPATH=src                        # 让 bin/ 下的脚本能 import patchcore
-
 D="";   for c in $CLASSES; do D="$D -d $c"; done      # -d bottle -d cable ...
 LE="";  for x in $LAYERS;  do LE="$LE -le $x"; done   # -le layer2 -le layer3
 
-python bin/run_patchcore.py --gpu "$GPU" --seed "$SEED" --save_patchcore_model \
+python /patchcore/bin/run_patchcore.py --gpu "$GPU" --seed "$SEED" --save_patchcore_model \
   --log_group "$GROUP" --log_project "$PROJECT" "$OUT" \
   patch_core -b "$BACKBONE" $LE \
     --pretrain_embed_dimension "$PRETRAIN_DIM" --target_embed_dimension "$TARGET_DIM" \

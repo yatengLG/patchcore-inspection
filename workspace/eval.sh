@@ -37,8 +37,6 @@ if [[ "$TRAINED" != "$SIZE" ]]; then
   echo "警告: 模型是按 $TRAINED 训练的，但 SIZE=$SIZE —— 请把 SIZE/RESIZE 改成配套值" >&2
 fi
 
-export PYTHONPATH=src
-
 # 展开成 "-d bottle -d cable ..." 和 "-p <模型目录> ..."
 D="";  for c in $CLASSES; do D="$D -d $c"; done
 PF=""; for c in $CLASSES; do PF="$PF -p $MODELS/models/mvtec_$c"; done
@@ -51,6 +49,6 @@ echo "输出目录: $OUT"
 EXTRA=""; [[ "$SAVE_SEG" == "1" ]] && EXTRA="--save_segmentation_images"
 
 # 注意：不要加 --faiss_on_gpu（本机是 faiss-cpu）
-python bin/load_and_evaluate_patchcore.py --gpu "$GPU" --seed "$SEED" $EXTRA "$OUT" \
-  patch_core_loader $PF \
+python /patchcore/bin/load_and_evaluate_patchcore.py --gpu "$GPU" --seed "$SEED" $EXTRA "$OUT" \
+  patch_core_loader $PF --faiss_on_gpu\
   dataset --resize "$RESIZE" --imagesize "$SIZE" --num_workers "$WORKERS" $D mvtec "$DATA"

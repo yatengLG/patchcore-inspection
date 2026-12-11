@@ -117,6 +117,8 @@ class MVTecDataset(torch.utils.data.Dataset):
     def get_image_data(self):
         imgpaths_per_class = {}
         maskpaths_per_class = {}
+        # 数据集是否带 ground_truth 掩码；没有掩码时评估会跳过像素级指标
+        self.has_masks = False
 
         for classname in self.classnames_to_use:
             classpath = os.path.join(self.source, classname, self.split.value)
@@ -147,10 +149,16 @@ class MVTecDataset(torch.utils.data.Dataset):
 
                 if self.split == DatasetSplit.TEST and anomaly != "good":
                     anomaly_mask_path = os.path.join(maskpath, anomaly)
-                    anomaly_mask_files = sorted(os.listdir(anomaly_mask_path))
+                    if os.path.isdir(anomaly_mask_path):
+                        anomaly_mask_files = sorted(os.listdir(anomaly_mask_path))
+                    else:
+                        # 该缺陷类型没有标注目录（例如自定义数据集）
+                        anomaly_mask_files = []
                     maskpaths_per_class[classname][anomaly] = [
                         os.path.join(anomaly_mask_path, x) for x in anomaly_mask_files
                     ]
+                    if anomaly_mask_files:
+                        self.has_masks = True
                 else:
                     maskpaths_per_class[classname]["good"] = None
 
@@ -160,10 +168,14 @@ class MVTecDataset(torch.utils.data.Dataset):
             for anomaly in sorted(imgpaths_per_class[classname].keys()):
                 for i, image_path in enumerate(imgpaths_per_class[classname][anomaly]):
                     data_tuple = [classname, anomaly, image_path]
-                    if self.split == DatasetSplit.TEST and anomaly != "good":
-                        data_tuple.append(maskpaths_per_class[classname][anomaly][i])
-                    else:
-                        data_tuple.append(None)
+                    has_mask = (
+                        self.split == DatasetSplit.TEST
+                        and anomaly != "good"
+                        and i < len(maskpaths_per_class[classname][anomaly])
+                    )
+                    data_tuple.append(
+                        maskpaths_per_class[classname][anomaly][i] if has_mask else None
+                    )
                     data_to_iterate.append(data_tuple)
 
         return imgpaths_per_class, data_to_iterate

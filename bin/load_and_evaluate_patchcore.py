@@ -110,14 +110,20 @@ def run(methods, results_path, gpu, seed, save_segmentation_images):
                 x[1] != "good" for x in dataloaders["testing"].dataset.data_to_iterate
             ]
 
+            # 测试集是否带 ground_truth 掩码（自定义数据集可能没有）
+            has_masks = getattr(dataloaders["testing"].dataset, "has_masks", True)
+
             # Plot Example Images.
             if save_segmentation_images:
                 image_paths = [
                     x[2] for x in dataloaders["testing"].dataset.data_to_iterate
                 ]
-                mask_paths = [
-                    x[3] for x in dataloaders["testing"].dataset.data_to_iterate
-                ]
+                # 没有 GT 时传 None，绘图函数会自动只画“原图 + 热图”两栏
+                mask_paths = (
+                    [x[3] for x in dataloaders["testing"].dataset.data_to_iterate]
+                    if has_masks
+                    else None
+                )
 
                 def image_transform(image):
                     in_std = np.array(
@@ -151,20 +157,26 @@ def run(methods, results_path, gpu, seed, save_segmentation_images):
             )["auroc"]
 
             # Compute PRO score & PW Auroc for all images
-            pixel_scores = patchcore.metrics.compute_pixelwise_retrieval_metrics(
-                segmentations, masks_gt
-            )
-            full_pixel_auroc = pixel_scores["auroc"]
+            # 像素级指标依赖 ground_truth；数据集没有掩码时记为 NaN
+            full_pixel_auroc = float("nan")
+            anomaly_pixel_auroc = float("nan")
+            if has_masks:
+                pixel_scores = patchcore.metrics.compute_pixelwise_retrieval_metrics(
+                    segmentations, masks_gt
+                )
+                full_pixel_auroc = pixel_scores["auroc"]
 
-            # Compute PRO score & PW Auroc only for images with anomalies
-            sel_idxs = []
-            for i in range(len(masks_gt)):
-                if np.sum(masks_gt[i]) > 0:
-                    sel_idxs.append(i)
-            pixel_scores = patchcore.metrics.compute_pixelwise_retrieval_metrics(
-                [segmentations[i] for i in sel_idxs], [masks_gt[i] for i in sel_idxs]
-            )
-            anomaly_pixel_auroc = pixel_scores["auroc"]
+                # Compute PRO score & PW Auroc only for images with anomalies
+                sel_idxs = []
+                for i in range(len(masks_gt)):
+                    if np.sum(masks_gt[i]) > 0:
+                        sel_idxs.append(i)
+                if sel_idxs:
+                    pixel_scores = patchcore.metrics.compute_pixelwise_retrieval_metrics(
+                        [segmentations[i] for i in sel_idxs],
+                        [masks_gt[i] for i in sel_idxs],
+                    )
+                    anomaly_pixel_auroc = pixel_scores["auroc"]
 
             result_collect.append(
                 {

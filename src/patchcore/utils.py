@@ -66,11 +66,15 @@ def plot_segmentation_images(
 
         savename = "_".join(savename[-save_depth:])
         savename = os.path.join(savefolder, savename)
-        f, axes = plt.subplots(1, 2 + int(masks_provided))
+        n_panels = 2 + int(masks_provided)
+        f, axes = plt.subplots(1, n_panels)
         axes[0].imshow(image.transpose(1, 2, 0))
-        axes[1].imshow(mask.transpose(1, 2, 0))
-        axes[2].imshow(segmentation)
-        f.set_size_inches(3 * (2 + int(masks_provided)), 3)
+        if masks_provided:
+            axes[1].imshow(mask.transpose(1, 2, 0))   # 中：GT 掩码
+            axes[2].imshow(segmentation)              # 右：预测热图
+        else:
+            axes[1].imshow(segmentation)              # 数据集无 GT 时只画两栏
+        f.set_size_inches(3 * n_panels, 3)
         f.tight_layout()
         f.savefig(savename)
         plt.close()
@@ -152,7 +156,12 @@ def compute_and_store_final_results(
 
     mean_metrics = {}
     for i, result_key in enumerate(column_names):
-        mean_metrics[result_key] = np.mean([x[i] for x in results])
+        values = np.array([x[i] for x in results], dtype=float)
+        if np.all(np.isnan(values)):
+            # 该指标在所有子数据集上都不可用（例如数据集没有 ground_truth）
+            mean_metrics[result_key] = float("nan")
+        else:
+            mean_metrics[result_key] = np.nanmean(values)
         LOGGER.info("{0}: {1:3.3f}".format(result_key, mean_metrics[result_key]))
 
     savename = os.path.join(results_path, "results.csv")

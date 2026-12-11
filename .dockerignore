@@ -1,0 +1,10 @@
+mvtec/
+mvtec_fake1/
+mvtec_fake2/
+models/
+results/
+evaluated_results/
+.git/
+.idea/
+__pycache__/
+*.pyc

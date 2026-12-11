@@ -71,17 +71,10 @@ RUN python -c "import os; os.makedirs('/root/.cache/torch/hub/checkpoints', exis
 COPY weights/wide_resnet50_2-95faca4d.pth /root/.cache/torch/hub/checkpoints/
 
 # 添加文件
-COPY src /workspace/src
-COPY bin /workspace/bin
-COPY mvtec /workspace/mvtec
-COPY mvtec_fake1 /workspace/mvtec_fake1
-
-COPY fake_data_generate.py /workspace/fake_data_generate.py
-COPY RECORD.md /workspace/RECORD.md
-COPY train.sh /workspace/train.sh
-COPY eval.sh /workspace/eval.sh
+COPY src /patchcore/src
+COPY bin /patchcore/bin
 
 # 环境变量
-ENV PYTHONPATH=/workspace/src
+ENV PYTHONPATH=/patchcore/src
 
 WORKDIR /workspace

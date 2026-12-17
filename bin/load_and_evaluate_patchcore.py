@@ -141,7 +141,7 @@ def run(methods, results_path, gpu, seed, save_segmentation_images):
                     return dataloaders["testing"].dataset.transform_mask(mask).numpy()
 
                 patchcore.utils.plot_segmentation_images(
-                    results_path,
+                    os.path.join(results_path, "segmentation_images"),
                     image_paths,
                     segmentations,
                     scores,

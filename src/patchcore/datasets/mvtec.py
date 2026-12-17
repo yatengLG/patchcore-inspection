@@ -4,6 +4,7 @@ from enum import Enum
 import PIL
 import torch
 from torchvision import transforms
+from torchvision.transforms import functional as TF
 
 _CLASSNAMES = [
     "bottle",
@@ -25,6 +26,24 @@ _CLASSNAMES = [
 
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]
+IMAGENET_PAD = tuple(round(255 * v) for v in IMAGENET_MEAN)
+
+
+class LongEdgeResizeAndPad:
+    """长边缩放到 size，短边等比，居中 pad 到 size×size。"""
+
+    def __init__(self, size, fill=0):
+        self.size = size
+        self.fill = fill
+
+    def __call__(self, image):
+        w, h = image.size
+        target = self.size
+        scale = target / max(w, h)
+        nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
+        image = TF.resize(image, [nh, nw])
+        pl, pt = (target - nw) // 2, (target - nh) // 2
+        return TF.pad(image, [pl, pt, target - nw - pl, target - nh - pt], fill=self.fill)
 
 
 class DatasetSplit(Enum):
@@ -46,6 +65,7 @@ class MVTecDataset(torch.utils.data.Dataset):
         imagesize=224,
         split=DatasetSplit.TRAIN,
         train_val_split=1.0,
+        use_long_edge_resize_and_pad=False,
         **kwargs,
     ):
         """
@@ -62,17 +82,28 @@ class MVTecDataset(torch.utils.data.Dataset):
                    data should be used. Has to be an option taken from
                    DatasetSplit, e.g. mvtec.DatasetSplit.TRAIN. Note that
                    mvtec.DatasetSplit.TEST will also load mask data.
+            use_long_edge_resize_and_pad: [bool]. False (default) uses the
+                   original ``transforms.Resize(resize)`` behavior; True uses
+                   long-side resize + padding.
         """
         super().__init__()
         self.source = source
         self.split = split
         self.classnames_to_use = [classname] if classname is not None else _CLASSNAMES
         self.train_val_split = train_val_split
+        self.use_long_edge_resize_and_pad = use_long_edge_resize_and_pad
 
         self.imgpaths_per_class, self.data_to_iterate = self.get_image_data()
 
+        if use_long_edge_resize_and_pad:
+            img_resize = LongEdgeResizeAndPad(resize, fill=IMAGENET_PAD)
+            mask_resize = LongEdgeResizeAndPad(resize, fill=0)
+        else:
+            img_resize = transforms.Resize(resize)
+            mask_resize = transforms.Resize(resize)
+
         self.transform_img = [
-            transforms.Resize(resize),
+            img_resize,
             transforms.CenterCrop(imagesize),
             transforms.ToTensor(),
             transforms.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
@@ -80,7 +111,7 @@ class MVTecDataset(torch.utils.data.Dataset):
         self.transform_img = transforms.Compose(self.transform_img)
 
         self.transform_mask = [
-            transforms.Resize(resize),
+            mask_resize,
             transforms.CenterCrop(imagesize),
             transforms.ToTensor(),
         ]

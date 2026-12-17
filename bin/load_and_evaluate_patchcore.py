@@ -258,8 +258,17 @@ def patch_core_loader(patch_core_paths, faiss_on_gpu, faiss_num_workers):
 @click.option("--resize", default=256, type=int, show_default=True)
 @click.option("--imagesize", default=224, type=int, show_default=True)
 @click.option("--augment", is_flag=True)
+@click.option("--use_long_edge_resize_and_pad", is_flag=True)
 def dataset(
-    name, data_path, subdatasets, batch_size, resize, imagesize, num_workers, augment
+    name,
+    data_path,
+    subdatasets,
+    batch_size,
+    resize,
+    imagesize,
+    num_workers,
+    augment,
+    use_long_edge_resize_and_pad,
 ):
     dataset_info = _DATASETS[name]
     dataset_library = __import__(dataset_info[0], fromlist=[dataset_info[1]])
@@ -273,6 +282,7 @@ def dataset(
                 imagesize=imagesize,
                 split=dataset_library.DatasetSplit.TEST,
                 seed=seed,
+                use_long_edge_resize_and_pad=use_long_edge_resize_and_pad,
             )
 
             test_dataloader = torch.utils.data.DataLoader(

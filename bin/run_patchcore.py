@@ -353,6 +353,7 @@ def sampler(name, percentage):
 @click.option("--resize", default=256, type=int, show_default=True)
 @click.option("--imagesize", default=224, type=int, show_default=True)
 @click.option("--augment", is_flag=True)
+@click.option("--use_long_edge_resize_and_pad", is_flag=True)
 def dataset(
     name,
     data_path,
@@ -363,6 +364,7 @@ def dataset(
     imagesize,
     num_workers,
     augment,
+    use_long_edge_resize_and_pad,
 ):
     dataset_info = _DATASETS[name]
     dataset_library = __import__(dataset_info[0], fromlist=[dataset_info[1]])
@@ -379,6 +381,7 @@ def dataset(
                 split=dataset_library.DatasetSplit.TRAIN,
                 seed=seed,
                 augment=augment,
+                use_long_edge_resize_and_pad=use_long_edge_resize_and_pad,
             )
 
             test_dataset = dataset_library.__dict__[dataset_info[1]](
@@ -388,6 +391,7 @@ def dataset(
                 imagesize=imagesize,
                 split=dataset_library.DatasetSplit.TEST,
                 seed=seed,
+                use_long_edge_resize_and_pad=use_long_edge_resize_and_pad,
             )
 
             train_dataloader = torch.utils.data.DataLoader(

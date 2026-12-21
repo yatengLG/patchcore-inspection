@@ -1,9 +1,7 @@
 mvtec/
-mvtec_fake1/
-mvtec_fake2/
+workspace/
 models/
-results/
-evaluated_results/
+weights/
 .git/
 .idea/
 __pycache__/

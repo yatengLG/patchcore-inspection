@@ -1,3 +1,15 @@
 .idea/
 __pycache__/
 LabletAnomaly.egg-info/
+
+# 本地运行产物与数据集（体积过大，不纳入版本控制）
+.workspace/
+weights/
+*.pth
+*.tar
+*.zip
+workspace/mvtec/
+workspace/mvtec_fake1/
+workspace/mvtec_fake2/
+workspace/results/
+workspace/evaluated_results/

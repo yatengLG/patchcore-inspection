@@ -66,9 +66,10 @@ RUN python -m pip uninstall -y opencv-python opencv-python-headless && \
     python -c "import cv2; print('cv2', cv2.__version__, 'OK')" && \
     python -c "from ultralytics import YOLO; print('ultralytics import OK')"
 
+# 离线环境时，需要下载预训练模型，并添加到docker镜像中，这里以wide_resnet50为例
 # 添加模型
-RUN python -c "import os; os.makedirs('/root/.cache/torch/hub/checkpoints', exist_ok=True)"
-COPY weights/wide_resnet50_2-95faca4d.pth /root/.cache/torch/hub/checkpoints/
+#RUN python -c "import os; os.makedirs('/root/.cache/torch/hub/checkpoints', exist_ok=True)"
+#COPY weights/wide_resnet50_2-95faca4d.pth /root/.cache/torch/hub/checkpoints/
 
 # 添加文件
 COPY src /patchcore/src
